@@ -274,7 +274,7 @@ func (b *Bolt) handleCommand(msg *Message, lg int) error {
 		bolt:    b,
 	})
 	if err != nil {
-		return fmt.Errorf("encountered an error while handling command (%s): %e", msg.Words[0], err)
+		return fmt.Errorf("encountered an error while handling command (%s): %w", msg.Words[0], err)
 	}
 
 	//update run time
