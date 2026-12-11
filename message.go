@@ -2,6 +2,7 @@ package bolt
 
 import (
 	"fmt"
+	"os"
 	"time"
 
 	dg "github.com/bwmarrin/discordgo"
@@ -98,6 +99,26 @@ func (c *Context) Respond(res string) error {
 	//short enough message to send in one go, so ship it
 	rep := c.bolt.createReply(res, c.Message.ID, c.Message.ChannelID, c.Message.ServerID)
 	_, err := c.bolt.ChannelMessageSendComplex(c.Message.ChannelID, rep)
+	return err
+}
+
+func (c *Context) RespondWithFile(res, file string) error {
+	f, err := os.Open(file)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	_, err = c.bolt.ChannelMessageSendComplex(c.Message.ChannelID, &dg.MessageSend{
+		Content: fmt.Sprintf("server file: %s", file),
+		Files: []*dg.File{
+			{
+				Name:   file,
+				Reader: f,
+			},
+		},
+	})
+
 	return err
 }
 
