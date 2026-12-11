@@ -110,7 +110,7 @@ func (c *Context) RespondWithFile(res, file string) error {
 	defer f.Close()
 
 	_, err = c.bolt.ChannelMessageSendComplex(c.Message.ChannelID, &dg.MessageSend{
-		Content: fmt.Sprintf("server file: %s", file),
+		Content: res,
 		Files: []*dg.File{
 			{
 				Name:   file,
