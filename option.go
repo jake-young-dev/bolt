@@ -50,12 +50,3 @@ func WithGracePeriod(t time.Duration) Option {
 		b.grace = t
 	}
 }
-
-// WithUserCache enables the experimental user cache. A cache that maps guild users to their
-// role names. This allows for very easy name-based permission checks without having to pull
-// names with every check. A user event handler is registered and rebuilds users caches on updates
-func WithUserCache() Option {
-	return func(b *Bolt) {
-		b.useCache = true
-	}
-}

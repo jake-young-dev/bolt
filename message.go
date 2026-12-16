@@ -151,20 +151,12 @@ func (c *Context) Unmute(userId string) error {
 }
 
 // RoleCheck is a method for extra role checks, the Roles in the Command struct determine initial access
-// this option can be used for more fine-grained access control inside of commands. WithUserCache option is required to run
-// method will always fail otherwise
+// this option can be used for more fine-grained access control inside of commands
 func (c *Context) RoleCheck(guild, user string, roles ...string) bool {
-	if !c.bolt.useCache {
-		return false //if the cache is not enabled all checks fail
-	}
 	return c.bolt.users.Check(guild, user, roles...)
 }
 
-// RoleCheckAll is a method for extra role checks, but ALL roles must match for check to pass. WithUserCache option is required to run
-// method will always fail otherwise
+// RoleCheckAll is a method for extra role checks, but ALL roles must match for check to pass
 func (c *Context) RoleCheckAll(guild, user string, roles ...string) bool {
-	if !c.bolt.useCache {
-		return false //if the cache is not enabled all checks fail
-	}
 	return c.bolt.users.CheckAll(guild, user, roles...)
 }

@@ -42,9 +42,8 @@ type Bolt struct {
 	msgHandlerf Payload
 	//command timeout when closing connection
 	grace time.Duration
-	//whether or not to use user role cache
-	useCache bool
-	users    UserHandler
+	//user role cache handling
+	users UserHandler
 }
 
 // New creates a new bolt instance and applies any supplied options
@@ -61,6 +60,7 @@ func New(opts ...Option) (*Bolt, error) {
 
 	//ensures events are handled in a goroutine
 	bot.SyncEvents = false
+	u := NewUser()
 
 	b := &Bolt{
 		Session:   bot,
@@ -68,17 +68,13 @@ func New(opts ...Option) (*Bolt, error) {
 		logLvl:    LogLevelAll,
 		indicator: DEFAULT_INDICATOR,
 		grace:     time.Second * 5,
+		users:     u,
 	}
+	b.AddHandler(u.Handler)
 
 	b.Identify.Intents = DEFAULT_INTENTS
 	for _, opt := range opts {
 		opt(b)
-	}
-
-	if b.useCache {
-		u := NewUser()
-		b.users = u
-		b.AddHandler(u.Handler)
 	}
 
 	return b, nil
@@ -92,9 +88,9 @@ func (b *Bolt) Start() error {
 	if err != nil {
 		return err
 	}
-	if b.useCache {
-		b.users.Build(b.Session)
-	}
+	//build initial role cache now that connection is live
+	b.users.Build(b.Session)
+
 	return nil
 }
 
@@ -331,12 +327,8 @@ func (b *Bolt) remainingTimeout(timeout time.Time) string {
 	return fmt.Sprintf("%d%s", timeLeft, metric)
 }
 
-// betterRoleCheck compares the guild users roles to roles, returning true if a match is found. Only one match is required. If the cache
-// is not enabled all checks will fail
+// betterRoleCheck compares the guild users roles to roles, returning true if a match is found. Only one match is required
 func (b *Bolt) betterRoleCheck(guild, user string, roles ...string) bool {
-	if !b.useCache {
-		return false //all checks when cache is disabled fail
-	}
 	return b.users.Check(guild, user, roles...)
 }
 
