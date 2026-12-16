@@ -19,17 +19,14 @@ const (
 	//bot default command indicator, if messages begin with this substring they are processed
 	//through the command handler instead of the generic message handler
 	DEFAULT_INDICATOR = "."
-	//max amount of concurrent goroutines that bolt can use for events. A lower amount
-	//may lower the resource usage of bolt but may cause a delay in event handling
-	DEFAULT_MAX_GOROUTINES = 250
 
 	//minimum intents for bots to function, intents can be changed with options
-	DEFAULT_INTENTS = dg.IntentsAllWithoutPrivileged |
+	DEFAULT_INTENTS = dg.IntentGuilds |
 		dg.IntentGuildMembers |
 		dg.IntentGuildPresences |
 		dg.IntentMessageContent |
-		dg.IntentsGuilds |
-		dg.IntentsGuildVoiceStates
+		dg.IntentsGuildMessages |
+		dg.IntentGuildMessageReactions
 )
 
 type Bolt struct {
