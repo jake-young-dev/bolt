@@ -92,7 +92,9 @@ func (b *Bolt) Start() error {
 	if err != nil {
 		return err
 	}
-	b.users.Build(b.Session)
+	if b.useCache {
+		b.users.Build(b.Session)
+	}
 	return nil
 }
 
