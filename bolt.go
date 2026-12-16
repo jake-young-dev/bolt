@@ -331,8 +331,12 @@ func (b *Bolt) remainingTimeout(timeout time.Time) string {
 	return fmt.Sprintf("%d%s", timeLeft, metric)
 }
 
-// betterRoleCheck compares the guild users roles to roles, returning true if a match is found. Only one match is required
+// betterRoleCheck compares the guild users roles to roles, returning true if a match is found. Only one match is required. If the cache
+// is not enabled all checks will fail
 func (b *Bolt) betterRoleCheck(guild, user string, roles ...string) bool {
+	if !b.useCache {
+		return false //all checks when cache is disabled fail
+	}
 	return b.users.Check(guild, user, roles...)
 }
 
