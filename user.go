@@ -128,7 +128,7 @@ func (u *userHandler) Build(s *dg.Session) {
 		log.Println(g.Name)
 		if g.Name == "" {
 			log.Println("blank name")
-			log.Println(g.Channels)
+			log.Printf("=====================\n%+v\n===================", g)
 			continue
 		}
 		_, ok := u.roleCache.Guild[g.ID]
