@@ -91,8 +91,12 @@ func New(opts ...Option) (*Bolt, error) {
 // with Discord
 func (b *Bolt) Start() error {
 	b.AddHandler(b.msgEventHandler)
+	err := b.Open()
+	if err != nil {
+		return err
+	}
 	b.users.Build(b.Session)
-	return b.Open()
+	return nil
 }
 
 // AddCommands registers command handlers. Any messages that begin with the command indicator will be forwarded
