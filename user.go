@@ -1,3 +1,4 @@
+// this is an experimental cache, if the WithUserCache option is not specified these will most likely panic
 package bolt
 
 import (
@@ -121,7 +122,10 @@ func (u *userHandler) Build(s *dg.Session) {
 	u.lock.Lock()
 	defer u.lock.Unlock()
 
+	log.Println("Building cache")
+
 	for _, g := range s.State.Guilds {
+		log.Println(g.Name)
 		_, ok := u.roleCache.Guild[g.ID]
 		if !ok {
 			u.roleCache.Guild[g.ID] = GuildCache{
@@ -135,6 +139,7 @@ func (u *userHandler) Build(s *dg.Session) {
 			return
 		}
 		for _, usr := range gld {
+			log.Println(usr.Nick)
 			_, ok = u.roleCache.Guild[g.ID].User[usr.User.ID]
 			if !ok {
 				u.roleCache.Guild[g.ID].User[usr.User.ID] = UserCache{
@@ -159,10 +164,18 @@ func (u *userHandler) Check(guild string, user string, roles ...string) bool {
 	u.lock.Lock()
 	defer u.lock.Unlock()
 
+	log.Println("in check")
+	log.Println(guild)
+	log.Println(user)
+	log.Println()
+
 	if gc, ok := u.roleCache.Guild[guild]; ok {
+		log.Println(1)
 		if uc, ok := gc.User[user]; ok {
+			log.Println(2)
 			for _, r := range roles {
 				if _, ok := uc.Roles[r]; ok {
+					log.Println("good")
 					return true
 				}
 			}
