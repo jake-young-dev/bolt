@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
@@ -20,9 +19,6 @@ const (
 	//bot default command indicator, if messages begin with this substring they are processed
 	//through the command handler instead of the generic message handler
 	DEFAULT_INDICATOR = "."
-	//max amount of concurrent goroutines that bolt can use for events. A lower amount
-	//may lower the resource usage of bolt but may cause a delay in event handling
-	DEFAULT_MAX_GOROUTINES = 250
 
 	//minimum intents for bots to function, intents can be changed with options
 	DEFAULT_INTENTS = dg.IntentGuilds |
@@ -46,6 +42,8 @@ type Bolt struct {
 	msgHandlerf Payload
 	//command timeout when closing connection
 	grace time.Duration
+	//user role cache handling
+	users UserHandler
 }
 
 // New creates a new bolt instance and applies any supplied options
@@ -62,6 +60,7 @@ func New(opts ...Option) (*Bolt, error) {
 
 	//ensures events are handled in a goroutine
 	bot.SyncEvents = false
+	u := NewUser()
 
 	b := &Bolt{
 		Session:   bot,
@@ -69,7 +68,9 @@ func New(opts ...Option) (*Bolt, error) {
 		logLvl:    LogLevelAll,
 		indicator: DEFAULT_INDICATOR,
 		grace:     time.Second * 5,
+		users:     u,
 	}
+	b.AddHandler(u.Handler)
 
 	b.Identify.Intents = DEFAULT_INTENTS
 	for _, opt := range opts {
@@ -83,7 +84,14 @@ func New(opts ...Option) (*Bolt, error) {
 // with Discord
 func (b *Bolt) Start() error {
 	b.AddHandler(b.msgEventHandler)
-	return b.Open()
+	err := b.Open()
+	if err != nil {
+		return err
+	}
+	//build initial role cache now that connection is live
+	b.users.Build(b.Session)
+
+	return nil
 }
 
 // AddCommands registers command handlers. Any messages that begin with the command indicator will be forwarded
@@ -155,9 +163,11 @@ func (b *Bolt) msgEventHandler(s *dg.Session, msg *dg.MessageCreate) {
 	}
 
 	m := b.mapEventToMsg(msg, channel, server)
-	if msg.Content[:lg] == b.indicator {
+	maybeCmd := msg.Content[:lg]
+	if maybeCmd == b.indicator {
+		m.Command = maybeCmd
 		if b.logLvl == LogLevelCmd {
-			log.Printf("< %s | %s | %s > %s\n", m.Server, m.Channel, m.Author.Name, m.Content)
+			log.Printf("< %s | %s | %s > %s\n", m.Guild, m.Channel, m.Author.Name, m.Content)
 		}
 
 		err := b.handleCommand(&m, lg)
@@ -184,8 +194,8 @@ func (b *Bolt) mapEventToMsg(msg *dg.MessageCreate, channel *dg.Channel, server 
 		Content:   msg.Content,
 		Channel:   channel.Name,
 		ChannelID: channel.ID,
-		Server:    server.Name,
-		ServerID:  server.ID,
+		Guild:     server.Name,
+		GuildID:   server.ID,
 	}
 
 	w := strings.Fields(msg.Content)
@@ -242,7 +252,7 @@ func (b *Bolt) handleCommand(msg *Message, lg int) error {
 
 	//has command met its timeout requirements, if timeout has not expired a response is sent to the message
 	//from the timeoutCheck method
-	tc, err := b.timeoutCheck(msg.ID, msg.ChannelID, msg.ServerID, b.Session, run)
+	tc, err := b.timeoutCheck(msg.ID, msg.ChannelID, msg.GuildID, b.Session, run)
 	if err != nil {
 		return fmt.Errorf("failed to calculate timeout for %s\n%e", run.Trigger, err)
 	}
@@ -253,13 +263,10 @@ func (b *Bolt) handleCommand(msg *Message, lg int) error {
 
 	//does user have correct permissions to run this command
 	if run.Roles != nil {
-		check, err := b.roleCheck(msg.ServerID, msg.Author.Roles, b.Session, run)
-		if err != nil {
-			return fmt.Errorf("failed to perform permission checks for %s\n%e", run.Trigger, err)
-		}
+		check := b.betterRoleCheck(msg.GuildID, msg.Author.ID, run.Roles...)
 		if !check {
 			//this alert should probably be moved into the roleCheck function to match the pattern of the timeoutCheck method
-			reply := b.createReply("you do not have permissions to run that command", msg.ID, msg.ChannelID, msg.ServerID)
+			reply := b.createReply("you do not have permissions to run that command", msg.ID, msg.ChannelID, msg.GuildID)
 			_, err := b.Session.ChannelMessageSendComplex(msg.ChannelID, reply)
 			if err != nil {
 				return err
@@ -320,27 +327,9 @@ func (b *Bolt) remainingTimeout(timeout time.Time) string {
 	return fmt.Sprintf("%d%s", timeLeft, metric)
 }
 
-// roleCheck loops through the provided user role ID's grabs the role "name" and ensures the role is present
-// in the commands whitelist. If the role exists in the Command whitelist a true response is returned
-func (b *Bolt) roleCheck(guild string, roles []string, s *dg.Session, run Command) (bool, error) {
-	var found bool
-	//this needs a bit of love, looping through roles could get messy as server and role lists grow on big servers
-	//especially with the Role() call inside of the loop
-	for _, r := range roles {
-		//get role name from ID
-		n, err := s.State.Role(guild, r)
-		if err != nil {
-			return false, fmt.Errorf("failed to get role from ID %s\n%e", guild, err)
-		}
-		//does this role exist in command roles
-		check := slices.Contains(run.Roles, n.Name)
-		if check {
-			found = true
-			break
-		}
-	}
-
-	return found, nil
+// betterRoleCheck compares the guild users roles to roles, returning true if a match is found. Only one match is required
+func (b *Bolt) betterRoleCheck(guild, user string, roles ...string) bool {
+	return b.users.Check(guild, user, roles...)
 }
 
 // timeoutCheck determines if a Command timeout has expired, if it hasn't expired a response is sent back to the message alerting the user
