@@ -2,6 +2,10 @@
 
 A fast [discordgo](https://github.com/bwmarrin/discordgo) wrapper for bootstrapping Discord bots.
 
+## Cache
+If the `WithUserCache` option is set bolt will register an event handler to watch user roles and construct a cache of guild 
+users roles. The cache translates the Role ID to Role Name to avoid having to pull it on each permission check
+
 ## Usage
 ### Prerequisites
 Bolt requires a Discord bot token to run, the token must be set as an environment variable labeled "DISCORD_TOKEN"
