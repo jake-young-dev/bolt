@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
@@ -264,10 +263,7 @@ func (b *Bolt) handleCommand(msg *Message, lg int) error {
 
 	//does user have correct permissions to run this command
 	if run.Roles != nil {
-		check, err := b.roleCheck(msg.ServerID, msg.Author.Roles, b.Session, run)
-		if err != nil {
-			return fmt.Errorf("failed to perform permission checks for %s\n%e", run.Trigger, err)
-		}
+		check := b.betterRoleCheck(msg.ServerID, msg.Author.ID, run.Roles...)
 		if !check {
 			//this alert should probably be moved into the roleCheck function to match the pattern of the timeoutCheck method
 			reply := b.createReply("you do not have permissions to run that command", msg.ID, msg.ChannelID, msg.ServerID)
@@ -331,27 +327,9 @@ func (b *Bolt) remainingTimeout(timeout time.Time) string {
 	return fmt.Sprintf("%d%s", timeLeft, metric)
 }
 
-// roleCheck loops through the provided user role ID's grabs the role "name" and ensures the role is present
-// in the commands whitelist. If the role exists in the Command whitelist a true response is returned
-func (b *Bolt) roleCheck(guild string, roles []string, s *dg.Session, run Command) (bool, error) {
-	var found bool
-	//this needs a bit of love, looping through roles could get messy as server and role lists grow on big servers
-	//especially with the Role() call inside of the loop
-	for _, r := range roles {
-		//get role name from ID
-		n, err := s.State.Role(guild, r)
-		if err != nil {
-			return false, fmt.Errorf("failed to get role from ID %s\n%e", guild, err)
-		}
-		//does this role exist in command roles
-		check := slices.Contains(run.Roles, n.Name)
-		if check {
-			found = true
-			break
-		}
-	}
-
-	return found, nil
+// betterRoleCheck compares the guild users roles to roles, returning true if a match is found. Only one match is required
+func (b *Bolt) betterRoleCheck(guild, user string, roles ...string) bool {
+	return b.users.Check(guild, user, roles...)
 }
 
 // timeoutCheck determines if a Command timeout has expired, if it hasn't expired a response is sent back to the message alerting the user

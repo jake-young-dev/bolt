@@ -7,9 +7,7 @@ import (
 	dg "github.com/bwmarrin/discordgo"
 )
 
-type Role string
-
-type RoleCache map[Role]struct{}
+type RoleCache map[string]struct{}
 
 type UserCache struct {
 	Roles RoleCache
@@ -32,8 +30,8 @@ type userHandler struct {
 type UserHandler interface {
 	Handler(s *dg.Session, ev *dg.GuildMemberUpdate)
 	Build(s *dg.Session)
-	Check(guild string, user string, roles ...Role) bool
-	CheckAll(guild string, user string, roles ...Role) bool
+	Check(guild string, user string, roles ...string) bool
+	CheckAll(guild string, user string, roles ...string) bool
 }
 
 func NewUser() UserHandler {
@@ -67,7 +65,7 @@ func (u *userHandler) Handler(s *dg.Session, ev *dg.GuildMemberUpdate) {
 	_, ok = u.roleCache.Guild[ev.GuildID].User[ev.User.ID]
 	if !ok {
 		u.roleCache.Guild[ev.GuildID].User[ev.User.ID] = UserCache{
-			Roles: make(map[Role]struct{}),
+			Roles: make(map[string]struct{}),
 		}
 	}
 
@@ -112,9 +110,9 @@ func (u *userHandler) Handler(s *dg.Session, ev *dg.GuildMemberUpdate) {
 
 	switch action {
 	case "added":
-		u.roleCache.Guild[ev.GuildID].User[ev.User.ID].Roles[Role(roleData.Name)] = struct{}{}
+		u.roleCache.Guild[ev.GuildID].User[ev.User.ID].Roles[roleData.Name] = struct{}{}
 	case "removed":
-		delete(u.roleCache.Guild[ev.GuildID].User[ev.User.ID].Roles, Role(roleData.Name))
+		delete(u.roleCache.Guild[ev.GuildID].User[ev.User.ID].Roles, roleData.Name)
 	}
 }
 
@@ -140,7 +138,7 @@ func (u *userHandler) Build(s *dg.Session) {
 			_, ok = u.roleCache.Guild[g.ID].User[usr.User.ID]
 			if !ok {
 				u.roleCache.Guild[g.ID].User[usr.User.ID] = UserCache{
-					Roles: make(map[Role]struct{}),
+					Roles: make(map[string]struct{}),
 				}
 			}
 
@@ -151,13 +149,13 @@ func (u *userHandler) Build(s *dg.Session) {
 					return
 				}
 
-				u.roleCache.Guild[g.ID].User[usr.User.ID].Roles[Role(rd.Name)] = struct{}{}
+				u.roleCache.Guild[g.ID].User[usr.User.ID].Roles[rd.Name] = struct{}{}
 			}
 		}
 	}
 }
 
-func (u *userHandler) Check(guild string, user string, roles ...Role) bool {
+func (u *userHandler) Check(guild string, user string, roles ...string) bool {
 	u.lock.Lock()
 	defer u.lock.Unlock()
 
@@ -174,7 +172,7 @@ func (u *userHandler) Check(guild string, user string, roles ...Role) bool {
 	return false
 }
 
-func (u *userHandler) CheckAll(guild string, user string, roles ...Role) bool {
+func (u *userHandler) CheckAll(guild string, user string, roles ...string) bool {
 	u.lock.Lock()
 	defer u.lock.Unlock()
 
