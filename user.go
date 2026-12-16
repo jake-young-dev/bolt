@@ -122,18 +122,7 @@ func (u *userHandler) Build(s *dg.Session) {
 	u.lock.Lock()
 	defer u.lock.Unlock()
 
-	log.Println("Building cache")
-
 	for _, g := range s.State.Guilds {
-		if g.Name == "" {
-			gg, err := s.Guild(g.ID)
-			if err != nil {
-				//shouldn't hit
-				panic(err)
-			}
-
-			log.Println(gg.Name)
-		}
 		_, ok := u.roleCache.Guild[g.ID]
 		if !ok {
 			u.roleCache.Guild[g.ID] = GuildCache{
@@ -147,12 +136,6 @@ func (u *userHandler) Build(s *dg.Session) {
 			return
 		}
 		for _, usr := range gld {
-			log.Println(usr.User.Username)
-			if usr.User.Username == "" {
-				log.Println("blank user")
-				log.Println(usr.User.DisplayName())
-				continue
-			}
 			_, ok = u.roleCache.Guild[g.ID].User[usr.User.ID]
 			if !ok {
 				u.roleCache.Guild[g.ID].User[usr.User.ID] = UserCache{
@@ -167,8 +150,6 @@ func (u *userHandler) Build(s *dg.Session) {
 					return
 				}
 
-				log.Println(" - " + rd.Name)
-
 				u.roleCache.Guild[g.ID].User[usr.User.ID].Roles[rd.Name] = struct{}{}
 			}
 		}
@@ -179,17 +160,10 @@ func (u *userHandler) Check(guild string, user string, roles ...string) bool {
 	u.lock.Lock()
 	defer u.lock.Unlock()
 
-	log.Println("in check")
-
 	if gc, ok := u.roleCache.Guild[guild]; ok {
-		log.Println(1)
 		if uc, ok := gc.User[user]; ok {
-			log.Println(2)
 			for _, r := range roles {
-				log.Println(r)
-				log.Println(uc.Roles)
 				if _, ok := uc.Roles[r]; ok {
-					log.Println("good")
 					return true
 				}
 			}
