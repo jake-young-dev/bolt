@@ -24,13 +24,12 @@ const (
 	DEFAULT_MAX_GOROUTINES = 250
 
 	//minimum intents for bots to function, intents can be changed with options
-	DEFAULT_INTENTS = dg.IntentGuilds |
+	DEFAULT_INTENTS = dg.IntentsAllWithoutPrivileged |
 		dg.IntentGuildMembers |
 		dg.IntentGuildPresences |
 		dg.IntentMessageContent |
-		dg.IntentsGuildMessages |
-		dg.IntentGuildMessageReactions |
-		dg.IntentsGuilds
+		dg.IntentsGuilds |
+		dg.IntentsGuildVoiceStates
 )
 
 type Bolt struct {
