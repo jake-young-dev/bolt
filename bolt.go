@@ -80,7 +80,7 @@ func New(opts ...Option) (*Bolt, error) {
 
 	if b.useCache {
 		u := NewUser()
-		u.Build(bot)
+		// u.Build(bot)
 		b.AddHandler(u.Handler)
 	}
 
@@ -91,6 +91,7 @@ func New(opts ...Option) (*Bolt, error) {
 // with Discord
 func (b *Bolt) Start() error {
 	b.AddHandler(b.msgEventHandler)
+	b.users.Build(b.Session)
 	return b.Open()
 }
 
