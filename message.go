@@ -43,6 +43,8 @@ type Message struct {
 	ID string
 	//message content split on whitespace to allow for easy argument parsing with commands
 	Words []string
+	//command string without indicator
+	Command string
 	//entire message content unchanged
 	Content string
 	//channel message was sent in, name and ID
@@ -146,4 +148,15 @@ func (c *Context) Mute(userId string) error {
 // Unmute removes a mute on the user, allowing them vc access again
 func (c *Context) Unmute(userId string) error {
 	return c.bolt.GuildMemberMute(c.Message.ServerID, userId, false)
+}
+
+// Compares the user roles in the guild to roles, returning true if there is a match. This can be used to ensure a user has
+// at least one of roles
+func (c *Context) RoleCheck(guild, user string, roles ...Role) bool {
+	return c.bolt.users.Check(guild, user, roles...)
+}
+
+// Compares the user roles in the guild to roles, returning false if one is missing. Users must match ALL roles to pass
+func (c *Context) RoleCheckAll(guild, user string, roles ...Role) bool {
+	return c.bolt.users.CheckAll(guild, user, roles...)
 }

@@ -46,6 +46,9 @@ type Bolt struct {
 	msgHandlerf Payload
 	//command timeout when closing connection
 	grace time.Duration
+	//whether or not to use user role cache
+	useCache bool
+	users    UserHandler
 }
 
 // New creates a new bolt instance and applies any supplied options
@@ -74,6 +77,12 @@ func New(opts ...Option) (*Bolt, error) {
 	b.Identify.Intents = DEFAULT_INTENTS
 	for _, opt := range opts {
 		opt(b)
+	}
+
+	if b.useCache {
+		u := NewUser()
+		u.Build(bot)
+		b.AddHandler(u.Handler)
 	}
 
 	return b, nil
@@ -155,7 +164,9 @@ func (b *Bolt) msgEventHandler(s *dg.Session, msg *dg.MessageCreate) {
 	}
 
 	m := b.mapEventToMsg(msg, channel, server)
-	if msg.Content[:lg] == b.indicator {
+	maybeCmd := msg.Content[:lg]
+	if maybeCmd == b.indicator {
+		m.Command = maybeCmd
 		if b.logLvl == LogLevelCmd {
 			log.Printf("< %s | %s | %s > %s\n", m.Server, m.Channel, m.Author.Name, m.Content)
 		}
