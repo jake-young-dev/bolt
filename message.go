@@ -150,13 +150,14 @@ func (c *Context) Unmute(userId string) error {
 	return c.bolt.GuildMemberMute(c.Message.GuildID, userId, false)
 }
 
-// RoleCheck is a method for extra role checks, the Roles in the Command struct determine initial access
-// this option can be used for more fine-grained access control inside of commands
+// RoleCheck is a method for extra permission checks using role names, the Roles in the
+// Command struct determine initial access this option can be used for more fine-grained
+// access control inside of commands
 func (c *Context) RoleCheck(guild, user string, roles ...string) bool {
 	return c.bolt.users.Check(guild, user, roles...)
 }
 
-// RoleCheckAll is a method for extra role checks, but ALL roles must match for check to pass
+// RoleCheckAll is a method for extra permission checks using role names, but ALL roles must match for check to pass
 func (c *Context) RoleCheckAll(guild, user string, roles ...string) bool {
 	return c.bolt.users.CheckAll(guild, user, roles...)
 }

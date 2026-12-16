@@ -1,4 +1,3 @@
-// this is an experimental cache, if the WithUserCache option is not specified these will most likely panic
 package bolt
 
 import (
