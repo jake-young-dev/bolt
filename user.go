@@ -126,6 +126,11 @@ func (u *userHandler) Build(s *dg.Session) {
 
 	for _, g := range s.State.Guilds {
 		log.Println(g.Name)
+		if g.Name == "" {
+			log.Println("blank name")
+			log.Println(g.Channels)
+			continue
+		}
 		_, ok := u.roleCache.Guild[g.ID]
 		if !ok {
 			u.roleCache.Guild[g.ID] = GuildCache{
@@ -139,7 +144,11 @@ func (u *userHandler) Build(s *dg.Session) {
 			return
 		}
 		for _, usr := range gld {
-			log.Println(usr.Nick)
+			log.Println(usr.User.Username)
+			if usr.User.Username == "" {
+				log.Println("blank user")
+				log.Println(usr.User.DisplayName())
+			}
 			_, ok = u.roleCache.Guild[g.ID].User[usr.User.ID]
 			if !ok {
 				u.roleCache.Guild[g.ID].User[usr.User.ID] = UserCache{
@@ -165,15 +174,14 @@ func (u *userHandler) Check(guild string, user string, roles ...string) bool {
 	defer u.lock.Unlock()
 
 	log.Println("in check")
-	log.Println(guild)
-	log.Println(user)
-	log.Println()
 
 	if gc, ok := u.roleCache.Guild[guild]; ok {
 		log.Println(1)
 		if uc, ok := gc.User[user]; ok {
 			log.Println(2)
 			for _, r := range roles {
+				log.Println(r)
+				log.Println(uc.Roles)
 				if _, ok := uc.Roles[r]; ok {
 					log.Println("good")
 					return true
