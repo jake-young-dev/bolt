@@ -125,11 +125,14 @@ func (u *userHandler) Build(s *dg.Session) {
 	log.Println("Building cache")
 
 	for _, g := range s.State.Guilds {
-		log.Println(g.Name)
 		if g.Name == "" {
-			log.Println("blank name")
-			log.Printf("=====================\n%+v\n===================", g)
-			continue
+			gg, err := s.Guild(g.ID)
+			if err != nil {
+				//shouldn't hit
+				panic(err)
+			}
+
+			log.Println(gg.Name)
 		}
 		_, ok := u.roleCache.Guild[g.ID]
 		if !ok {
@@ -148,6 +151,7 @@ func (u *userHandler) Build(s *dg.Session) {
 			if usr.User.Username == "" {
 				log.Println("blank user")
 				log.Println(usr.User.DisplayName())
+				continue
 			}
 			_, ok = u.roleCache.Guild[g.ID].User[usr.User.ID]
 			if !ok {
