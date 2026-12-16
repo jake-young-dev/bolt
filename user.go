@@ -167,6 +167,8 @@ func (u *userHandler) Build(s *dg.Session) {
 					return
 				}
 
+				log.Println(" - " + rd.Name)
+
 				u.roleCache.Guild[g.ID].User[usr.User.ID].Roles[rd.Name] = struct{}{}
 			}
 		}
