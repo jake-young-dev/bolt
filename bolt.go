@@ -29,7 +29,8 @@ const (
 		dg.IntentGuildPresences |
 		dg.IntentMessageContent |
 		dg.IntentsGuildMessages |
-		dg.IntentGuildMessageReactions
+		dg.IntentGuildMessageReactions |
+		dg.IntentsGuilds
 )
 
 type Bolt struct {
