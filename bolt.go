@@ -80,7 +80,7 @@ func New(opts ...Option) (*Bolt, error) {
 
 	if b.useCache {
 		u := NewUser()
-		// u.Build(bot)
+		b.users = u
 		b.AddHandler(u.Handler)
 	}
 
