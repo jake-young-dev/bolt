@@ -167,7 +167,7 @@ func (b *Bolt) msgEventHandler(s *dg.Session, msg *dg.MessageCreate) {
 	if maybeCmd == b.indicator {
 		m.Command = maybeCmd
 		if b.logLvl == LogLevelCmd {
-			log.Printf("< %s | %s | %s > %s\n", m.Server, m.Channel, m.Author.Name, m.Content)
+			log.Printf("< %s | %s | %s > %s\n", m.Guild, m.Channel, m.Author.Name, m.Content)
 		}
 
 		err := b.handleCommand(&m, lg)
@@ -194,8 +194,8 @@ func (b *Bolt) mapEventToMsg(msg *dg.MessageCreate, channel *dg.Channel, server 
 		Content:   msg.Content,
 		Channel:   channel.Name,
 		ChannelID: channel.ID,
-		Server:    server.Name,
-		ServerID:  server.ID,
+		Guild:     server.Name,
+		GuildID:   server.ID,
 	}
 
 	w := strings.Fields(msg.Content)
@@ -252,7 +252,7 @@ func (b *Bolt) handleCommand(msg *Message, lg int) error {
 
 	//has command met its timeout requirements, if timeout has not expired a response is sent to the message
 	//from the timeoutCheck method
-	tc, err := b.timeoutCheck(msg.ID, msg.ChannelID, msg.ServerID, b.Session, run)
+	tc, err := b.timeoutCheck(msg.ID, msg.ChannelID, msg.GuildID, b.Session, run)
 	if err != nil {
 		return fmt.Errorf("failed to calculate timeout for %s\n%e", run.Trigger, err)
 	}
@@ -263,10 +263,10 @@ func (b *Bolt) handleCommand(msg *Message, lg int) error {
 
 	//does user have correct permissions to run this command
 	if run.Roles != nil {
-		check := b.betterRoleCheck(msg.ServerID, msg.Author.ID, run.Roles...)
+		check := b.betterRoleCheck(msg.GuildID, msg.Author.ID, run.Roles...)
 		if !check {
 			//this alert should probably be moved into the roleCheck function to match the pattern of the timeoutCheck method
-			reply := b.createReply("you do not have permissions to run that command", msg.ID, msg.ChannelID, msg.ServerID)
+			reply := b.createReply("you do not have permissions to run that command", msg.ID, msg.ChannelID, msg.GuildID)
 			_, err := b.Session.ChannelMessageSendComplex(msg.ChannelID, reply)
 			if err != nil {
 				return err

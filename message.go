@@ -51,8 +51,8 @@ type Message struct {
 	Channel   string
 	ChannelID string
 	//guild message was sent in, name and ID
-	Server   string
-	ServerID string
+	Guild   string
+	GuildID string
 	//message extras
 	Attachments []MessageAttachment //any attachments bound to the message
 	Mentions    []*dg.User          //users mention in the message with @
@@ -76,7 +76,7 @@ func (c *Context) Respond(res string) error {
 		for len(res) > 0 {
 			//send full chunk size allowed by discord
 			sc := res[:MSG_MAX_LENGTH]
-			rep := c.bolt.createReply(sc, c.Message.ID, c.Message.ChannelID, c.Message.ServerID)
+			rep := c.bolt.createReply(sc, c.Message.ID, c.Message.ChannelID, c.Message.GuildID)
 			_, err := c.bolt.ChannelMessageSendComplex(c.Message.ChannelID, rep)
 			if err != nil {
 				return err
@@ -85,7 +85,7 @@ func (c *Context) Respond(res string) error {
 
 			//if we have left than a full chunk send the rest and break the loop
 			if len(res) < MSG_MAX_LENGTH {
-				final := c.bolt.createReply(res, c.Message.ID, c.Message.ChannelID, c.Message.ServerID)
+				final := c.bolt.createReply(res, c.Message.ID, c.Message.ChannelID, c.Message.GuildID)
 				_, err := c.bolt.ChannelMessageSendComplex(c.Message.ChannelID, final)
 				if err != nil {
 					return err
@@ -99,7 +99,7 @@ func (c *Context) Respond(res string) error {
 	}
 
 	//short enough message to send in one go, so ship it
-	rep := c.bolt.createReply(res, c.Message.ID, c.Message.ChannelID, c.Message.ServerID)
+	rep := c.bolt.createReply(res, c.Message.ID, c.Message.ChannelID, c.Message.GuildID)
 	_, err := c.bolt.ChannelMessageSendComplex(c.Message.ChannelID, rep)
 	return err
 }
@@ -132,22 +132,22 @@ func (c *Context) Delete() error {
 // Timeout creates a user timeout for the supplied userID that lasts until duration is exceeded or the
 // timeout is cleared
 func (c *Context) Timeout(userId string, duration time.Time) error {
-	return c.bolt.GuildMemberTimeout(c.Message.ServerID, userId, &duration)
+	return c.bolt.GuildMemberTimeout(c.Message.GuildID, userId, &duration)
 }
 
 // ClearTimeout clears existing user timeouts, allowing them access again
 func (c *Context) ClearTimeout(userId string) error {
-	return c.bolt.GuildMemberTimeout(c.Message.ServerID, userId, nil)
+	return c.bolt.GuildMemberTimeout(c.Message.GuildID, userId, nil)
 }
 
 // Mute handles muting a user from Voice Chat, this mute stays until it is Unmute()'d
 func (c *Context) Mute(userId string) error {
-	return c.bolt.GuildMemberMute(c.Message.ServerID, userId, true)
+	return c.bolt.GuildMemberMute(c.Message.GuildID, userId, true)
 }
 
 // Unmute removes a mute on the user, allowing them vc access again
 func (c *Context) Unmute(userId string) error {
-	return c.bolt.GuildMemberMute(c.Message.ServerID, userId, false)
+	return c.bolt.GuildMemberMute(c.Message.GuildID, userId, false)
 }
 
 // RoleCheck is a method for extra role checks, the Roles in the Command struct determine initial access
