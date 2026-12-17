@@ -1,6 +1,9 @@
 package bolt
 
 import (
+	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -13,6 +16,8 @@ const (
 	// then messages are split unto chunks of max size
 	MSG_MAX_LENGTH = 2000
 )
+
+var ErrNilDatabase = errors.New("database is not setup, use 'WithDatabase' option to initialize")
 
 // command and message payload function type
 type Payload func(c *Context) error
@@ -63,6 +68,7 @@ type Message struct {
 type Context struct {
 	Message *Message
 	bolt    *Bolt
+	db      *sql.DB
 }
 
 // React applies the reaction to the message
@@ -160,4 +166,20 @@ func (c *Context) RoleCheck(guild, user string, roles ...string) bool {
 // RoleCheckAll is a method for extra permission checks using role names, but ALL roles must match for check to pass
 func (c *Context) RoleCheckAll(guild, user string, roles ...string) bool {
 	return c.bolt.users.CheckAll(guild, user, roles...)
+}
+
+func (c *Context) Query(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	if c.db == nil {
+		return nil, ErrNilDatabase
+	}
+
+	return c.db.QueryContext(ctx, query, args...)
+}
+
+func (c *Context) Exec(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	if c.db == nil {
+		return nil, ErrNilDatabase
+	}
+
+	return c.db.ExecContext(ctx, query, args...)
 }

@@ -50,3 +50,12 @@ func WithGracePeriod(t time.Duration) Option {
 		b.grace = t
 	}
 }
+
+// WithDatabase initializes a sqlite database at path, database functions will error if this option
+// is not specified on creation
+func WithDatabase(path string, setup DatabaseSetupFunc) Option {
+	return func(b *Bolt) {
+		b.initDatabase = true
+		b.setupDatabase = setup
+	}
+}

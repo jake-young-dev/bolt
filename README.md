@@ -1,5 +1,7 @@
 # bolt
 
+Update this to talk on the cache and the database
+
 A fast [discordgo](https://github.com/bwmarrin/discordgo) wrapper for bootstrapping Discord bots.
 
 ## Usage
