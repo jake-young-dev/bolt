@@ -71,13 +71,11 @@ func (u *userHandler) Handler(s *dg.Session, ev *dg.GuildMemberUpdate) {
 
 	bf := len(ev.BeforeUpdate.Roles)
 	af := len(ev.Roles)
-	// action := ""
 	added := false
 	actionRole := ""
 	if bf != af {
 		checkMap := make(map[string]struct{})
 		if bf < af {
-			// action = "added"
 			added = true
 			for _, r := range ev.BeforeUpdate.Roles {
 				checkMap[r] = struct{}{}
@@ -90,7 +88,6 @@ func (u *userHandler) Handler(s *dg.Session, ev *dg.GuildMemberUpdate) {
 				}
 			}
 		} else {
-			// action = "removed"
 			added = false
 			for _, r := range ev.Roles {
 				checkMap[r] = struct{}{}

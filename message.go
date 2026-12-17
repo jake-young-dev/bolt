@@ -44,19 +44,15 @@ type Author struct {
 
 // Message contains all needed data to handle message events
 type Message struct {
-	Author Author
-	//current message ID
-	ID string
-	//message content split on whitespace to allow for easy argument parsing with commands
-	Words []string
-	//command string without indicator
-	Command string
-	//entire message content unchanged
-	Content string
-	//channel message was sent in, name and ID
+	Author  Author
+	ID      string   //current message ID
+	Words   []string //message content split on whitespace to allow for easy argument parsing with commands
+	Command string   //command string without indicator
+	Content string   //entire message content unchanged
+	//the channel message was sent in, name and ID
 	Channel   string
 	ChannelID string
-	//guild message was sent in, name and ID
+	//the guild message was sent in, name and ID
 	Guild   string
 	GuildID string
 	//message extras
@@ -66,18 +62,11 @@ type Message struct {
 
 // Command represents a bolt command in its entirety
 type Command struct {
-	//the trigger phrase for the command, this field cannot include the command indicator. If the command is .ping
-	//Trigger should be "ping"
-	Trigger string
-	//handler function to run when command is detected
-	Payload Payload
-	//the amount of time that must pass before a command can be run again
-	Timeout time.Duration
-	//timestamp of last command run
-	lastRun time.Time
-	//the roles that are allowed to execute this command, the command author must have at least one of these roles
-	//in order to use the command
-	Roles []string
+	Trigger string        //the trigger phrase for the command, this field cannot include the command indicator
+	Payload Payload       //handler function to run when command is detected
+	Timeout time.Duration //the amount of time that must pass before a command can be run again
+	lastRun time.Time     //timestamp of last command run
+	Roles   []string      //roles that run this command, message authors must have at least one of these roles
 }
 
 // Context is the struct passed to message and command handlers, it contains all needed message data as well as

@@ -10,7 +10,7 @@ Bolt requires a Discord bot token to run, the token must be set as an environmen
 Commands can have access restricted to a slice of roles, bolt supports role names for convinience. A user event handler is
 registered on startup, this handler builds and maintains a user cache for quick name-based role access. For now, this cache
 is limited to the max number of users the `GuildMembers` method supports <b>1000.</b> If your server has more than 1k users
-the cache may error
+the cache <b>WILL NOT function</b>
 
 ### Database
 An optional sqlite database is baked into bolt. To enable the database add the `WithDatabase` option to bolt. `WithDatabase` creates
@@ -36,14 +36,15 @@ import (
 A basic example of a bot with two commands and a general message handler for non-command messages. The bot uses a
 verbose log level which will log everything for debugging purposes, and registers Discord Intents for message and
 admin related permissions. This allows the bot to parse messages, send them, delete them, etc. as well as timeout
-and mute users.
+and mute users. The bot also intitializes a sqlite database for use when handling commands creating a users table.
 
 This example registers three commands:
 
 1. .ping - a basic ping/pong command that can be run by anyone at any time
 2. .wait - a dummy command that replies "okay" it can only be run by users with the "user" role and can only be ran
 once every 25 seconds
-3. .timeout - a admin command that can only be run by users with an "admin" role, this command will timeout any mentioned
+3. .query - a command to demonstrate psuedo-code use of the built-in database
+4. .timeout - a admin command that can only be run by users with an "admin" role, this command will timeout any mentioned
 users for 5 minutes
 
 A message handler is also registered in this example, message handlers are used to handle messages that do not contain a
@@ -53,6 +54,18 @@ things to demo functionality:
 1. Checks the message content for the phrase "swear word" and, if found, times the user out for 5 minutes
 2. Checks the message for the phrase "im going to yell in VoiceChat" and mutes the message author until Unmute is called on them
 */
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"log"
+	"os"
+	"os/signal"
+	"strings"
+	"time"
+
+	"github.com/jake-young-dev/bolt"
+)
 
 func main() {
 	b, err := bolt.New(bolt.WithDatabase("bot.db", func(d *sql.DB) error {
@@ -67,7 +80,7 @@ func main() {
 		return err
 	}))
 	if err != nil {
-		fog.Fatal(err, "unable to create bolt instance")
+		log.Fatal(err, "unable to create bolt instance")
 	}
 
 	b.AddCommands(
@@ -86,10 +99,15 @@ func main() {
 			Roles:   []string{"user"},
 		},
 		bolt.Command{
-			Trigger: "user",
+			Trigger: "query",
 			Payload: func(c *bolt.Context) error {
-				return c.Respond("okay")
+				row, _ := c.QueryRow(context.Background(), "SELECT ...... FROM ..... WHERE .....")
+				var s string
+				row.Scan(&s)
+				return c.Respond(s)
 			},
+			Timeout: time.Second * 25,
+			Roles:   []string{"user"},
 		},
 		bolt.Command{
 			Trigger: "timeout",

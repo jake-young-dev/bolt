@@ -91,7 +91,6 @@ func New(opts ...Option) (*Bolt, error) {
 		}
 		b.db = db
 
-		//maybe remove this, it seems to hand-holdy
 		if b.setupDatabase == nil {
 			log.Println("no database setup function was provided, queries may fail")
 		} else {
