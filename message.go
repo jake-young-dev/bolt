@@ -64,6 +64,22 @@ type Message struct {
 	Mentions    []*dg.User          //users mention in the message with @
 }
 
+// Command represents a bolt command in its entirety
+type Command struct {
+	//the trigger phrase for the command, this field cannot include the command indicator. If the command is .ping
+	//Trigger should be "ping"
+	Trigger string
+	//handler function to run when command is detected
+	Payload Payload
+	//the amount of time that must pass before a command can be run again
+	Timeout time.Duration
+	//timestamp of last command run
+	lastRun time.Time
+	//the roles that are allowed to execute this command, the command author must have at least one of these roles
+	//in order to use the command
+	Roles []string
+}
+
 // Context is the struct passed to message and command handlers, it contains all needed message data as well as
 // some methods to make interaction with the message as easy as possible
 type Context struct {
@@ -175,6 +191,14 @@ func (c *Context) Query(ctx context.Context, query string, args ...any) (*sql.Ro
 	}
 
 	return c.db.QueryContext(ctx, query, args...)
+}
+
+func (c *Context) QueryRow(ctx context.Context, query string, args ...any) (*sql.Row, error) {
+	if c.db == nil {
+		return nil, ErrNilDatabase
+	}
+
+	return c.db.QueryRowContext(ctx, query, args...), nil
 }
 
 func (c *Context) Exec(ctx context.Context, query string, args ...any) (sql.Result, error) {
