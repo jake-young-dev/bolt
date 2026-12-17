@@ -9,6 +9,7 @@ import (
 	"time"
 
 	dg "github.com/bwmarrin/discordgo"
+	_ "github.com/ncruces/go-sqlite3/driver"
 )
 
 const (
