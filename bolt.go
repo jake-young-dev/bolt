@@ -47,6 +47,7 @@ type Bolt struct {
 	//testing
 	initDatabase  bool
 	setupDatabase DatabaseSetupFunc
+	databaseFile  string
 	db            *sql.DB
 }
 
@@ -84,7 +85,7 @@ func New(opts ...Option) (*Bolt, error) {
 	}
 
 	if b.initDatabase {
-		db, err := sql.Open("sqlite3", fmt.Sprintf("file:%s", os.Getenv("DB_FILE")))
+		db, err := sql.Open("sqlite3", fmt.Sprintf("file:%s", b.databaseFile))
 		if err != nil {
 			return nil, Wrap(err, "unable to make database connection")
 		}

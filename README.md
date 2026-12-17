@@ -1,12 +1,21 @@
 # bolt
 
-Update this to talk on the cache and the database
-
 A fast [discordgo](https://github.com/bwmarrin/discordgo) wrapper for bootstrapping Discord bots.
 
 ## Usage
 ### Prerequisites
-Bolt requires a Discord bot token to run, the token must be set as an environment variable labeled "DISCORD_TOKEN"
+Bolt requires a Discord bot token to run, the token must be set as an environment variable named "DISCORD_TOKEN"
+
+### Role-based permssions
+Commands can have access restricted to a slice of roles, bolt supports role names for convinience. A user event handler is
+registered on startup, this handler builds and maintains a user cache for quick name-based role access. For now, this cache
+is limited to the max number of users the `GuildMembers` method supports <b>1000.</b> If your server has more than 1k users
+the cache may error
+
+### Database
+An optional sqlite database is baked into bolt. To enable the database add the `WithDatabase` option to bolt. `WithDatabase` creates
+a sqlite database at the provided path, path must include the filename. It also requires a setup function to bootstrap the database
+for use, creating tables, etc.
 
 ### Example
 ```go
@@ -46,9 +55,19 @@ things to demo functionality:
 */
 
 func main() {
-	b, err := bolt.New()
+	b, err := bolt.New(bolt.WithDatabase("bot.db", func(d *sql.DB) error {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
+		defer cancel()
+		_, err := d.ExecContext(ctx, `
+			CREATE TABLE IF NOT EXISTS users(
+				name text,
+				id text
+			);
+		`)
+		return err
+	}))
 	if err != nil {
-		panic(err)
+		fog.Fatal(err, "unable to create bolt instance")
 	}
 
 	b.AddCommands(
@@ -65,6 +84,12 @@ func main() {
 			},
 			Timeout: time.Second * 25,
 			Roles:   []string{"user"},
+		},
+		bolt.Command{
+			Trigger: "user",
+			Payload: func(c *bolt.Context) error {
+				return c.Respond("okay")
+			},
 		},
 		bolt.Command{
 			Trigger: "timeout",

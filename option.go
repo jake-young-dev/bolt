@@ -57,5 +57,6 @@ func WithDatabase(path string, setup DatabaseSetupFunc) Option {
 	return func(b *Bolt) {
 		b.initDatabase = true
 		b.setupDatabase = setup
+		b.databaseFile = path
 	}
 }
