@@ -174,6 +174,7 @@ func (c *Context) RoleCheckAll(guild, user string, roles ...string) bool {
 	return c.bolt.users.CheckAll(guild, user, roles...)
 }
 
+// Query runs a query against the sqlite database, the WithDatabase option must be enabled for any database methods to function
 func (c *Context) Query(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
 	if c.db == nil {
 		return nil, ErrNilDatabase
@@ -182,6 +183,7 @@ func (c *Context) Query(ctx context.Context, query string, args ...any) (*sql.Ro
 	return c.db.QueryContext(ctx, query, args...)
 }
 
+// QueryRow pulls a single row from the sqlite database, the WithDatabase option must be enabled for any database methods to function
 func (c *Context) QueryRow(ctx context.Context, query string, args ...any) (*sql.Row, error) {
 	if c.db == nil {
 		return nil, ErrNilDatabase
@@ -190,6 +192,7 @@ func (c *Context) QueryRow(ctx context.Context, query string, args ...any) (*sql
 	return c.db.QueryRowContext(ctx, query, args...), nil
 }
 
+// Exec executes a command against the sqlite database, the WithDatabase option must be enabled for any database methods to function
 func (c *Context) Exec(ctx context.Context, query string, args ...any) (sql.Result, error) {
 	if c.db == nil {
 		return nil, ErrNilDatabase
