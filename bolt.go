@@ -44,7 +44,7 @@ type Bolt struct {
 	wg          *sync.WaitGroup
 	unregister  func()
 	users       UserHandler //user role cache
-	//testing
+	//database fields
 	initDatabase  bool
 	setupDatabase DatabaseSetupFunc
 	databaseFile  string
