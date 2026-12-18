@@ -2,13 +2,17 @@ package bolt
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"log"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	dg "github.com/bwmarrin/discordgo"
+	_ "github.com/ncruces/go-sqlite3/driver"
 )
 
 const (
@@ -29,21 +33,23 @@ const (
 		dg.IntentGuildMessageReactions
 )
 
+type DatabaseSetupFunc func(*sql.DB) error
+
 type Bolt struct {
-	//discordgo internals
-	*dg.Session
-	//maps trigger phrase to command struct for instant lookup
-	commands map[string]Command
-	//used to detect whether a message is a command
-	indicator string
-	//verbosity of logs bolt outputs
-	logLvl LogLevel
-	//generic message handler func
-	msgHandlerf Payload
-	//command timeout when closing connection
-	grace time.Duration
-	//user role cache handling
-	users UserHandler
+	*dg.Session                    //discordgo internals
+	commands    map[string]Command //maps trigger phrase to command struct for instant lookup
+	indicator   string             //if the first character of a message is the indicator, we parse as a command
+	logLvl      LogLevel           //log verbosity
+	msgHandlerf Payload            //custom message handler function to be set by developers
+	grace       time.Duration      //grace period given to commands before cancelling on shutdown
+	wg          *sync.WaitGroup
+	unregister  func()
+	users       UserHandler //user role cache
+	//database fields
+	initDatabase  bool
+	setupDatabase DatabaseSetupFunc
+	databaseFile  string
+	db            *sql.DB
 }
 
 // New creates a new bolt instance and applies any supplied options
@@ -69,6 +75,8 @@ func New(opts ...Option) (*Bolt, error) {
 		indicator: DEFAULT_INDICATOR,
 		grace:     time.Second * 5,
 		users:     u,
+		db:        nil,
+		wg:        &sync.WaitGroup{},
 	}
 	b.AddHandler(u.Handler)
 
@@ -77,16 +85,33 @@ func New(opts ...Option) (*Bolt, error) {
 		opt(b)
 	}
 
+	if b.initDatabase {
+		db, err := sql.Open("sqlite3", fmt.Sprintf("file:%s", b.databaseFile))
+		if err != nil {
+			return nil, wrap(err, "unable to make database connection")
+		}
+		b.db = db
+
+		if b.setupDatabase == nil {
+			log.Println("no database setup function was provided, queries may fail")
+		} else {
+			if err := b.setupDatabase(db); err != nil {
+				db.Close()
+				return nil, wrap(err, "database setup failed")
+			}
+		}
+	}
+
 	return b, nil
 }
 
 // Start applies the message event handler function to the bot and opens the initial websocket connection
 // with Discord
 func (b *Bolt) Start() error {
-	b.AddHandler(b.msgEventHandler)
+	b.unregister = b.AddHandler(b.msgEventHandler)
 	err := b.Open()
 	if err != nil {
-		return err
+		return wrap(err, "failed to open websocket connection")
 	}
 	//build initial role cache now that connection is live
 	b.users.Build(b.Session)
@@ -109,14 +134,15 @@ func (b *Bolt) AddMessageHandler(p Payload) {
 	b.msgHandlerf = p
 }
 
-// Stop waits for the alloted grace period timeout before handling safe shutdown of the
-// Discord connection
+// Stop waits for the alloted grace period timeout before handling safe shutdown of the Discord connection
 func (b *Bolt) Stop() error {
+	b.unregister() //stop handlers from accepting messages, this will allow in-flight ones to finish
 	ctx, cancel := context.WithTimeout(context.Background(), b.grace)
 	defer cancel()
 
 	closeChan := make(chan struct{})
 	go func() {
+		b.wg.Wait()
 		close(closeChan)
 	}()
 
@@ -126,7 +152,8 @@ func (b *Bolt) Stop() error {
 	case <-closeChan:
 	}
 
-	return b.Close()
+	//close db and websocket
+	return errors.Join(b.db.Close(), b.Close())
 }
 
 // msgEventHandler handles the routing of messages to either the command or message handlers. If LogLvl is set, logging is handled here before
@@ -182,7 +209,7 @@ func (b *Bolt) msgEventHandler(s *dg.Session, msg *dg.MessageCreate) {
 	}
 }
 
-// mapEventToMsg maps the Discord event message struct into bolt's user-friendly Message struct
+// mapEventToMsg maps the Discord event message struct into bolt's Message struct
 func (b *Bolt) mapEventToMsg(msg *dg.MessageCreate, channel *dg.Channel, server *dg.Guild) Message {
 	m := Message{
 		Author: Author{
@@ -232,10 +259,18 @@ func (b *Bolt) mapEventToMsg(msg *dg.MessageCreate, channel *dg.Channel, server 
 // handleMessage forwards the message data to the handler function, if one is set
 func (b *Bolt) handleMessage(event *Message) error {
 	if b.msgHandlerf != nil {
-		return b.msgHandlerf(&Context{
+		ctx := &Context{
 			Message: event,
 			bolt:    b,
-		})
+		}
+
+		if b.initDatabase {
+			ctx.db = b.db
+		}
+
+		b.wg.Add(1)
+		defer b.wg.Done()
+		return b.msgHandlerf(ctx)
 	}
 
 	return nil
@@ -269,17 +304,25 @@ func (b *Bolt) handleCommand(msg *Message, lg int) error {
 			reply := b.createReply("you do not have permissions to run that command", msg.ID, msg.ChannelID, msg.GuildID)
 			_, err := b.Session.ChannelMessageSendComplex(msg.ChannelID, reply)
 			if err != nil {
-				return err
+				return wrap(err, "denial reply failed to send")
 			}
 			return nil
 		}
 	}
 
-	//execute handler func with message context
-	err = run.Payload(&Context{
+	ctx := &Context{
 		Message: msg,
 		bolt:    b,
-	})
+	}
+
+	if b.initDatabase {
+		ctx.db = b.db
+	}
+
+	//execute handler func with message context
+	b.wg.Add(1)
+	defer b.wg.Done()
+	err = run.Payload(ctx)
 	if err != nil {
 		return fmt.Errorf("encountered an error while handling command (%s): %w", msg.Words[0], err)
 	}
@@ -347,4 +390,13 @@ func (b *Bolt) timeoutCheck(msgID, channelID, guildID string, s *dg.Session, run
 	}
 
 	return true, nil
+}
+
+// helper function to give context to errors
+func wrap(err error, w string) error {
+	if err == nil {
+		return err
+	}
+
+	return fmt.Errorf("%s: %w", w, err)
 }

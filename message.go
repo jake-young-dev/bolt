@@ -1,6 +1,9 @@
 package bolt
 
 import (
+	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -13,6 +16,8 @@ const (
 	// then messages are split unto chunks of max size
 	MSG_MAX_LENGTH = 2000
 )
+
+var ErrNilDatabase = errors.New("database is not setup, use 'WithDatabase' option to initialize")
 
 // command and message payload function type
 type Payload func(c *Context) error
@@ -38,19 +43,15 @@ type Author struct {
 
 // Message contains all needed data to handle message events
 type Message struct {
-	Author Author
-	//current message ID
-	ID string
-	//message content split on whitespace to allow for easy argument parsing with commands
-	Words []string
-	//command string without indicator
-	Command string
-	//entire message content unchanged
-	Content string
-	//channel message was sent in, name and ID
+	Author  Author
+	ID      string   //current message ID
+	Words   []string //message content split on whitespace to allow for easy argument parsing with commands
+	Command string   //command string without indicator
+	Content string   //entire message content unchanged
+	//the channel message was sent in, name and ID
 	Channel   string
 	ChannelID string
-	//guild message was sent in, name and ID
+	//the guild message was sent in, name and ID
 	Guild   string
 	GuildID string
 	//message extras
@@ -58,11 +59,21 @@ type Message struct {
 	Mentions    []*dg.User          //users mention in the message with @
 }
 
+// Command represents a bolt command in its entirety
+type Command struct {
+	Trigger string        //the trigger phrase for the command, this field cannot include the command indicator
+	Payload Payload       //handler function to run when command is detected
+	Timeout time.Duration //the amount of time that must pass before a command can be run again
+	lastRun time.Time     //timestamp of last command run
+	Roles   []string      //roles that run this command, message authors must have at least one of these roles
+}
+
 // Context is the struct passed to message and command handlers, it contains all needed message data as well as
 // some methods to make interaction with the message as easy as possible
 type Context struct {
 	Message *Message
 	bolt    *Bolt
+	db      *sql.DB
 }
 
 // React applies the reaction to the message
@@ -160,4 +171,31 @@ func (c *Context) RoleCheck(guild, user string, roles ...string) bool {
 // RoleCheckAll is a method for extra permission checks using role names, but ALL roles must match for check to pass
 func (c *Context) RoleCheckAll(guild, user string, roles ...string) bool {
 	return c.bolt.users.CheckAll(guild, user, roles...)
+}
+
+// Query runs a query against the sqlite database, the WithDatabase option must be enabled for any database methods to function
+func (c *Context) Query(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	if c.db == nil {
+		return nil, ErrNilDatabase
+	}
+
+	return c.db.QueryContext(ctx, query, args...)
+}
+
+// QueryRow pulls a single row from the sqlite database, the WithDatabase option must be enabled for any database methods to function
+func (c *Context) QueryRow(ctx context.Context, query string, args ...any) (*sql.Row, error) {
+	if c.db == nil {
+		return nil, ErrNilDatabase
+	}
+
+	return c.db.QueryRowContext(ctx, query, args...), nil
+}
+
+// Exec executes a command against the sqlite database, the WithDatabase option must be enabled for any database methods to function
+func (c *Context) Exec(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	if c.db == nil {
+		return nil, ErrNilDatabase
+	}
+
+	return c.db.ExecContext(ctx, query, args...)
 }
