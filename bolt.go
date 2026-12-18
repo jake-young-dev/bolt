@@ -87,7 +87,7 @@ func New(opts ...Option) (*Bolt, error) {
 	if b.initDatabase {
 		db, err := sql.Open("sqlite3", fmt.Sprintf("file:%s", b.databaseFile))
 		if err != nil {
-			return nil, Wrap(err, "unable to make database connection")
+			return nil, wrap(err, "unable to make database connection")
 		}
 		b.db = db
 
@@ -96,7 +96,7 @@ func New(opts ...Option) (*Bolt, error) {
 		} else {
 			if err := b.setupDatabase(db); err != nil {
 				db.Close()
-				return nil, Wrap(err, "database setup failed")
+				return nil, wrap(err, "database setup failed")
 			}
 		}
 	}
@@ -110,7 +110,7 @@ func (b *Bolt) Start() error {
 	b.unregister = b.AddHandler(b.msgEventHandler)
 	err := b.Open()
 	if err != nil {
-		return Wrap(err, "failed to open websocket connection")
+		return wrap(err, "failed to open websocket connection")
 	}
 	//build initial role cache now that connection is live
 	b.users.Build(b.Session)
@@ -303,7 +303,7 @@ func (b *Bolt) handleCommand(msg *Message, lg int) error {
 			reply := b.createReply("you do not have permissions to run that command", msg.ID, msg.ChannelID, msg.GuildID)
 			_, err := b.Session.ChannelMessageSendComplex(msg.ChannelID, reply)
 			if err != nil {
-				return Wrap(err, "denial reply failed to send")
+				return wrap(err, "denial reply failed to send")
 			}
 			return nil
 		}
@@ -391,7 +391,8 @@ func (b *Bolt) timeoutCheck(msgID, channelID, guildID string, s *dg.Session, run
 	return true, nil
 }
 
-func Wrap(err error, w string) error {
+// helper function to give context to errors
+func wrap(err error, w string) error {
 	if err == nil {
 		return err
 	}
