@@ -92,9 +92,7 @@ func New(opts ...Option) (*Bolt, error) {
 		}
 		b.db = db
 
-		if b.setupDatabase == nil {
-			log.Println("no database setup function was provided, queries may fail")
-		} else {
+		if b.setupDatabase != nil {
 			if err := b.setupDatabase(db); err != nil {
 				db.Close()
 				return nil, wrap(err, "database setup failed")

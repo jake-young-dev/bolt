@@ -23,7 +23,6 @@ type Cache struct {
 
 type userHandler struct {
 	roleCache *Cache
-	safeCache *sync.Map
 	lock      *sync.Mutex
 }
 
@@ -40,7 +39,6 @@ func NewUser() UserHandler {
 	}
 	return &userHandler{
 		roleCache: &cache,
-		safeCache: &sync.Map{},
 		lock:      &sync.Mutex{},
 	}
 }
